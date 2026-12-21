@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public user profile.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "number", "description": "Timestamp" }
+      },
+      "required": ["createdAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user information containing PII.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 254 }
+      },
+      "required": ["email"]
+    },
+    "TryOnSession": {
+      "title": "TryOnSession",
+      "description": "A generated AR try-on session for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "serviceType": { "type": "string", "maxLength": 100 },
+        "referenceImageUrl": { "type": "string" },
+        "targetImageUrl": { "type": "string" },
+        "resultImageUrl": { "type": "string" },
+        "createdAt": { "type": "number", "description": "Timestamp" },
+        "status": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "serviceType", "createdAt", "status"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "A clinic appointment booking submitted with AI simulation summary and compressed result thumbnail.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "bookingRef": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "patientPhone": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "serviceType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "serviceTitleAr": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "timeSlot": { "type": "string", "enum": ["morning", "afternoon", "evening"] },
+        "bookingSource": { "type": "string", "enum": ["mobile", "in_clinic"] },
+        "consultationSummary": { "type": "string", "maxLength": 1500 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "resultThumb": { "type": "string", "maxLength": 160000 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "createdAt": { "type": "number", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "bookingRef",
+        "patientName",
+        "patientPhone",
+        "serviceType",
+        "serviceTitleAr",
+        "date",
+        "timeSlot",
+        "bookingSource",
+        "consultationSummary",
+        "notes",
+        "resultThumb",
+        "status",
+        "createdAt"
+      ]
+    },
+    "ClinicSettings": {
+      "title": "ClinicSettings",
+      "description": "Public clinic contact and WhatsApp booking configuration managed by admin.",
+      "type": "object",
+      "properties": {
+        "clinicName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "clinicAddress": { "type": "string", "maxLength": 300 },
+        "workingHours": { "type": "string", "maxLength": 150 },
+        "updatedAt": { "type": "number", "description": "Server timestamp" }
+      },
+      "required": ["clinicName", "whatsappNumber", "clinicAddress", "workingHours", "updatedAt"]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Store offers associated with services.",
+      "type": "object",
+      "properties": {
+        "offerText": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["offerText"]
+    },
+    "SavedLook": {
+      "title": "SavedLook",
+      "description": "A manually saved AI simulation look belonging strictly to a single user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "serviceType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "serviceTitleAr": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "consultationSummary": { "type": "string", "maxLength": 1500 },
+        "beforeThumb": { "type": "string", "maxLength": 160000 },
+        "resultThumb": { "type": "string", "minLength": 1, "maxLength": 160000 },
+        "createdAt": { "type": "number", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId",
+        "serviceType",
+        "serviceTitleAr",
+        "consultationSummary",
+        "beforeThumb",
+        "resultThumb",
+        "createdAt"
+      ]
+    },
+    "Catalog": {
+      "title": "Catalog",
+      "description": "Catalog item with image for a service.",
+      "type": "object",
+      "properties": {
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["serviceId", "title", "imageUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Stores basic public profile info. ID matches Auth UID."
+    },
+    "users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Stores sensitive PII like email."
+    },
+    "tryons/{tryonId}": {
+      "schema": { "$ref": "#/entities/TryOnSession" },
+      "description": "Stores generated try-on items."
+    },
+    "savedLooks/{lookId}": {
+      "schema": { "$ref": "#/entities/SavedLook" },
+      "description": "Stores manually saved simulation results with compressed before/after thumbnails per user."
+    },
+    "appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Stores clinic appointment bookings with consultation summary and compressed result thumbnail."
+    },
+    "clinicSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/ClinicSettings" },
+      "description": "Stores public clinic branding, branch info, and WhatsApp routing number."
+    },
+    "offers/{serviceId}": {
+      "schema": { "$ref": "#/entities/Offer" },
+      "description": "Stores marketing offers by service id."
+    },
+    "catalogs/{catalogId}": {
+      "schema": { "$ref": "#/entities/Catalog" },
+      "description": "Stores visual catalog items for services."
+    }
+  }
+}

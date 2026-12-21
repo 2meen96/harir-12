@@ -1,0 +1,244 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return request.auth.token.email_verified == true; }
+    function isAdmin() { return isSignedIn() && isVerified() && request.auth.token.email == 'alwashameen96@gmail.com'; }
+
+    // Clinic Settings (Public Get for WhatsApp routing, Admin Write)
+    function isValidClinicSettings(data) {
+      return data.keys().hasAll(['clinicName', 'whatsappNumber', 'clinicAddress', 'workingHours', 'updatedAt']) &&
+        data.keys().hasOnly(['clinicName', 'whatsappNumber', 'clinicAddress', 'workingHours', 'updatedAt']) &&
+        data.clinicName is string && data.clinicName.size() >= 1 && data.clinicName.size() <= 150 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 32 &&
+        data.clinicAddress is string && data.clinicAddress.size() <= 300 &&
+        data.workingHours is string && data.workingHours.size() <= 150 &&
+        data.updatedAt == request.time;
+    }
+    match /clinicSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'general';
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(settingId) && settingId == 'general' && isValidClinicSettings(incoming());
+      allow delete: if false;
+    }
+
+    // Offers (Public Read, Admin Write)
+    function isValidOffer(data) {
+      return data.keys().hasAll(['offerText']) &&
+        data.keys().hasOnly(['offerText']) &&
+        data.offerText is string && data.offerText.size() <= 1000;
+    }
+    match /offers/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(serviceId) && isValidOffer(incoming());
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // Catalogs (Public Read, Admin Write)
+    function isValidCatalog(data) {
+      return data.keys().hasAll(['serviceId', 'title', 'imageUrl', 'createdAt']) &&
+        data.keys().hasOnly(['serviceId', 'title', 'imageUrl', 'createdAt']) &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.title is string && data.title.size() <= 200 &&
+        data.imageUrl is string && data.imageUrl.size() <= 2048 &&
+        data.createdAt == request.time;
+    }
+    match /catalogs/{catalogId} {
+      allow get: if isValidId(catalogId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(catalogId) && isValidCatalog(incoming());
+      allow update: if isAdmin() &&
+                    isValidId(catalogId) &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().serviceId == existing().serviceId &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['title', 'imageUrl']) &&
+                    (incoming().title is string && incoming().title.size() <= 200) &&
+                    (incoming().imageUrl is string && incoming().imageUrl.size() <= 2048);
+      allow delete: if isAdmin() && isValidId(catalogId);
+    }
+
+    // User Public Profile
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['createdAt']) &&
+        data.keys().hasOnly(['createdAt', 'displayName']) &&
+        data.createdAt == request.time &&
+        (data.get('displayName', '') is string) &&
+        (data.get('displayName', '').size() <= 100);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(userId) &&
+                    request.auth.uid == userId &&
+                    isValidUserPublic(incoming());
+
+      allow update: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(userId) &&
+                    request.auth.uid == userId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName']) &&
+                    (incoming().get('displayName', '') is string) && (incoming().get('displayName', '').size() <= 100);
+
+      // Split collection for PII
+      match /private/info {
+        function isValidUserPrivate(data) {
+          return data.keys().hasAll(['email']) &&
+            data.keys().hasOnly(['email']) &&
+            data.email is string &&
+            data.email.size() <= 254;
+        }
+
+        allow get: if isSignedIn() && request.auth.uid == userId;
+        allow list: if false;
+        allow create: if isSignedIn() &&
+                      isVerified() &&
+                      request.auth.uid == userId &&
+                      isValidUserPrivate(incoming());
+        allow update: if false;
+      }
+    }
+
+    // TryOnSessions (Legacy)
+    function isValidTryOn(data) {
+      return data.keys().hasAll(['userId', 'serviceType', 'createdAt', 'status']) &&
+        data.keys().hasOnly(['userId', 'serviceType', 'referenceImageUrl', 'targetImageUrl', 'resultImageUrl', 'createdAt', 'status']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.serviceType is string && data.serviceType.size() <= 100 &&
+        data.status is string && data.status.size() <= 50 &&
+        data.createdAt == request.time &&
+        (data.get('referenceImageUrl', '') is string) && (data.get('referenceImageUrl', '').size() <= 2048) &&
+        (data.get('targetImageUrl', '') is string) && (data.get('targetImageUrl', '').size() <= 2048) &&
+        (data.get('resultImageUrl', '') is string) && (data.get('resultImageUrl', '').size() <= 2048);
+    }
+
+    match /tryons/{tryonId} {
+      allow get: if isSignedIn() && isValidId(tryonId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(tryonId) &&
+                    isValidTryOn(incoming()) &&
+                    exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(tryonId) &&
+                    existing().userId == request.auth.uid &&
+                    incoming().userId == existing().userId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['resultImageUrl', 'status']) &&
+                    (incoming().get('resultImageUrl', '') is string) && (incoming().get('resultImageUrl', '').size() <= 2048) &&
+                    (incoming().status is string && incoming().status.size() <= 50);
+
+      allow delete: if isSignedIn() && isVerified() && isValidId(tryonId) && existing().userId == request.auth.uid;
+    }
+
+    // Manually Saved Looks (Strictly Owner-Private Gallery)
+    function isValidSavedLook(data) {
+      return data.keys().hasAll([
+          'userId', 'serviceType', 'serviceTitleAr',
+          'consultationSummary', 'beforeThumb', 'resultThumb', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'serviceType', 'serviceTitleAr',
+          'consultationSummary', 'beforeThumb', 'resultThumb', 'createdAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 100 &&
+        data.serviceTitleAr is string && data.serviceTitleAr.size() >= 1 && data.serviceTitleAr.size() <= 150 &&
+        data.consultationSummary is string && data.consultationSummary.size() <= 1500 &&
+        data.beforeThumb is string && data.beforeThumb.size() <= 160000 &&
+        data.resultThumb is string && data.resultThumb.size() >= 1 && data.resultThumb.size() <= 160000 &&
+        data.createdAt == request.time;
+    }
+
+    match /savedLooks/{lookId} {
+      allow get: if isSignedIn() && isValidId(lookId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(lookId) &&
+                    isValidSavedLook(incoming()) &&
+                    exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && isVerified() && isValidId(lookId) && existing().userId == request.auth.uid;
+    }
+
+    // Appointments (Owner + Admin PII-Protected Bookings)
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'userId', 'bookingRef', 'patientName', 'patientPhone',
+          'serviceType', 'serviceTitleAr', 'date', 'timeSlot',
+          'bookingSource', 'consultationSummary', 'notes',
+          'resultThumb', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'bookingRef', 'patientName', 'patientPhone',
+          'serviceType', 'serviceTitleAr', 'date', 'timeSlot',
+          'bookingSource', 'consultationSummary', 'notes',
+          'resultThumb', 'status', 'createdAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId == request.auth.uid &&
+        data.bookingRef is string && data.bookingRef.size() >= 3 && data.bookingRef.size() <= 32 &&
+        data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 120 &&
+        data.patientPhone is string && data.patientPhone.size() >= 6 && data.patientPhone.size() <= 32 &&
+        data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 100 &&
+        data.serviceTitleAr is string && data.serviceTitleAr.size() >= 1 && data.serviceTitleAr.size() <= 150 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        data.timeSlot is string && data.timeSlot in ['morning', 'afternoon', 'evening'] &&
+        data.bookingSource is string && data.bookingSource in ['mobile', 'in_clinic'] &&
+        data.consultationSummary is string && data.consultationSummary.size() <= 1500 &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.resultThumb is string && data.resultThumb.size() <= 160000 &&
+        data.status is string && data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+        data.createdAt == request.time;
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(appointmentId) &&
+                    isValidAppointment(incoming()) &&
+                    incoming().status == 'pending' &&
+                    exists(/databases/$(database)/documents/users/$(incoming().userId));
+
+      allow update: if isSignedIn() &&
+                    isVerified() &&
+                    isValidId(appointmentId) &&
+                    incoming().userId == existing().userId &&
+                    incoming().createdAt == existing().createdAt &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+                    (
+                      (isAdmin() && incoming().status in ['pending', 'confirmed', 'completed', 'cancelled']) ||
+                      (existing().userId == request.auth.uid && incoming().status == 'cancelled')
+                    );
+
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+  }
+}

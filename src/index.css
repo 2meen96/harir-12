@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   DUAL 60-30-10 LUXURY THEME SYSTEM
+   1) Default: Sage & Burgundy (#A5A79B 60% · #590907 30% · #E8D2B5 10%)
+   2) Alternate: Orchid & Violet (#E7B0DE 60% · #400849 30% · #FF5A0A 10%)
+   ========================================================================== */
+
+:root,
+[data-theme="sage-burgundy"] {
+  /* 60% Dominant Canvas: Muted Sage Grey (#A5A79B) */
+  --theme-bg: #A5A79B;
+  --theme-bg-elevated: #B3B5AA;
+  --theme-surface: #96988C;
+
+  /* 30% Structural & Typography Anchor: Deep Burgundy (#590907) */
+  --theme-ink: #590907;
+  --theme-navy: #590907;
+  --theme-text: #590907;
+  --theme-on-ink: #E8D2B5;
+  --theme-text-inverse: #E8D2B5;
+  --theme-text-muted: rgba(89, 9, 7, 0.78);
+
+  /* 10% High-Impact Accent: Warm Cream Beige (#E8D2B5) */
+  --theme-rosegold: #590907;
+  --theme-accent: #E8D2B5;
+  --theme-accent-dark: #DCC19E;
+  --theme-on-accent: #590907;
+  /* Readable emphasis on light canvas vs dark structural surfaces */
+  --theme-accent-text: #590907;
+  --theme-accent-on-dark: #E8D2B5;
+
+  /* Borders & Shadows */
+  --theme-border: rgba(89, 9, 7, 0.22);
+  --theme-border-accent: rgba(89, 9, 7, 0.52);
+  --theme-accent-shadow: rgba(89, 9, 7, 0.26);
+}
+
+[data-theme="orchid-violet"] {
+  /* 60% Dominant Canvas: Pastel Orchid Pink (#E7B0DE) */
+  --theme-bg: #E7B0DE;
+  --theme-bg-elevated: #F2C4EA;
+  --theme-surface: #DF9FD5;
+
+  /* 30% Structural & Typography Anchor: Deep Eggplant Violet (#400849) */
+  --theme-ink: #400849;
+  --theme-navy: #400849;
+  --theme-text: #400849;
+  --theme-on-ink: #E7B0DE;
+  --theme-text-inverse: #E7B0DE;
+  --theme-text-muted: rgba(64, 8, 73, 0.74);
+
+  /* 10% High-Impact Accent: Signal Orange (#FF5A0A) */
+  --theme-rosegold: #400849;
+  --theme-accent: #FF5A0A;
+  --theme-accent-dark: #E04800;
+  --theme-on-accent: #400849;
+  --theme-accent-text: #FF5A0A;
+  --theme-accent-on-dark: #FF5A0A;
+
+  /* Borders & Shadows */
+  --theme-border: rgba(64, 8, 73, 0.18);
+  --theme-border-accent: rgba(255, 90, 10, 0.48);
+  --theme-accent-shadow: rgba(255, 90, 10, 0.45);
+}
+
+@theme inline {
+  --font-serif: "Cormorant Garamond", "Readex Pro", Georgia, serif;
+  --font-sans: "Readex Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+
+  /* Semantic Brand Palette Tokens (Full Tailwind v4 opacity support) */
+  --color-brand-canvas: var(--theme-bg);
+  --color-brand-elevated: var(--theme-bg-elevated);
+  --color-brand-surface: var(--theme-surface);
+  --color-brand-ink: var(--theme-ink);
+  --color-brand-on-ink: var(--theme-on-ink);
+  --color-brand-accent: var(--theme-accent);
+  --color-brand-accent-dark: var(--theme-accent-dark);
+  --color-brand-on-accent: var(--theme-on-accent);
+  --color-brand-accent-text: var(--theme-accent-text);
+  --color-brand-accent-on-dark: var(--theme-accent-on-dark);
+
+  /* Legacy luxury token aliases kept in sync */
+  --color-luxury-bg: var(--theme-bg);
+  --color-luxury-charcoal: var(--theme-bg-elevated);
+  --color-luxury-rosegold: var(--theme-rosegold);
+  --color-luxury-accent: var(--theme-accent);
+  --color-luxury-accent-dark: var(--theme-accent-dark);
+  --color-luxury-pearl: var(--theme-text);
+  --color-luxury-muted: var(--theme-text-muted);
+}
+
+@layer base {
+  body {
+    background-color: var(--theme-bg);
+    color: var(--theme-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.28s cubic-bezier(0.16, 1, 0.3, 1), color 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+    color: var(--theme-text);
+  }
+}
+
+.lux-button {
+  border: 1.5px solid var(--theme-ink);
+  border-radius: 9999px;
+  padding: 10px 24px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: transparent;
+  color: var(--theme-ink);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  cursor: pointer;
+}
+
+.lux-button:hover {
+  background: var(--theme-ink);
+  border-color: var(--theme-ink);
+  color: var(--theme-on-ink);
+  transform: translateY(-1px);
+}
+
+.lux-button-solid {
+  background: var(--theme-accent);
+  color: var(--theme-on-accent);
+  border-radius: 9999px;
+  padding: 10px 26px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  cursor: pointer;
+  border: 1.5px solid var(--theme-ink);
+  box-shadow: 0 8px 24px -6px var(--theme-accent-shadow);
+}
+
+.lux-button-solid:hover {
+  background: var(--theme-ink);
+  color: var(--theme-on-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -6px color-mix(in srgb, var(--theme-ink) 38%, transparent);
+}
+
+/* Editorial Hero Accent Highlight (adapts contrast cleanly to both themes) */
+[data-theme="sage-burgundy"] .hero-accent-highlight {
+  display: inline-block;
+  background-color: #590907;
+  color: #E8D2B5;
+  padding: 0.04em 0.32em 0.1em;
+  border-radius: 0.22em;
+  font-style: normal;
+}
+
+[data-theme="orchid-violet"] .hero-accent-highlight {
+  color: #FF5A0A;
+  font-style: italic;
+}
+
+.micro-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--theme-text-muted);
+}
+
+.theme-surface {
+  background-color: var(--theme-surface);
+}
+
+/* Range slider thumb synced dynamically with active theme */
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  background: var(--theme-accent);
+  cursor: pointer;
+  border: 2px solid var(--theme-ink);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--theme-ink) 35%, transparent);
+}
+
+input[type=range]::-moz-range-thumb {
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  background: var(--theme-accent);
+  cursor: pointer;
+  border: 2px solid var(--theme-ink);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--theme-ink) 35%, transparent);
+}
